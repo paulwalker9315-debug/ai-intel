@@ -1,0 +1,9 @@
+[
+  { "method": "intel.meta", "args": {} },
+  { "method": "intel.stats", "args": {} },
+  { "method": "intel.query", "args": { "limit": 1 } },
+  { "method": "intel.sources", "args": {} },
+  { "method": "intel.alerts", "args": { "limit": 5 } },
+  { "method": "intel.reviewQueue", "args": { "limit": 1 } },
+  { "method": "intel.digest", "args": { "sinceHours": 24, "topN": 3 } }
+]

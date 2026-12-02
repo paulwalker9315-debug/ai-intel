@@ -1,0 +1,30 @@
+{
+  "name": "ai-intel",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "description": "Proma 插件：AI 情报空间（四源采集 + 去重聚类 + 看板 + 告警）",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/paulwalker9315-debug/ai-intel.git"
+  },
+  "license": "MIT",
+  "keywords": [
+    "proma",
+    "proma-plugin",
+    "ai",
+    "intel",
+    "radar",
+    "mcp",
+    "reddit",
+    "linuxdo",
+    "twitter"
+  ]
+}

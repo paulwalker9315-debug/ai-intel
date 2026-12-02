@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 情报空间</title>
+<style>
+  :root {
+    --c-bg: hsl(var(--background, 0 0% 100%));
+    --c-fg: hsl(var(--foreground, 0 0% 3.9%));
+    --c-card: hsl(var(--card, 0 0% 100%));
+    --c-card-fg: hsl(var(--card-foreground, 0 0% 3.9%));
+    --c-muted: hsl(var(--muted, 0 0% 96.1%));
+    --c-muted-fg: hsl(var(--muted-foreground, 0 0% 45.1%));
+    --c-border: hsl(var(--border, 0 0% 89.8%));
+    --c-primary: hsl(var(--primary, 0 0% 9%));
+    --c-primary-fg: hsl(var(--primary-foreground, 0 0% 98%));
+    --c-accent: hsl(var(--accent, 0 0% 96.1%));
+    --c-sidebar: hsl(var(--sidebar-surface, 0 0% 95.3%));
+    --c-destructive: hsl(var(--destructive, 0 84.2% 60.2%));
+    --r: 8px;
+    --gap: 12px;
+    color-scheme: light dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--c-bg);
+    color: var(--c-fg);
+    font: 13px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+
+  /* ---------- 布局 ---------- */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--c-border);
+    background: color-mix(in srgb, var(--c-bg) 82%, var(--c-sidebar));
+    flex: 0 0 auto;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+  .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px color-mix(in srgb, #10b981 18%, transparent); }
+  .brand-dot.warn { background: #f59e0b; box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 18%, transparent); }
+  .brand-dot.bad { background: var(--c-destructive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-destructive) 18%, transparent); }
+  .spacer { flex: 1 1 auto; }
+
+  .seg { display: inline-flex; background: var(--c-muted); border-radius: var(--r); padding: 2px; gap: 2px; }
+  .seg button {
+    border: 0; background: transparent; padding: 4px 10px; border-radius: 6px;
+    cursor: pointer; color: var(--c-muted-fg); font-size: 12px;
+  }
+  .seg button[aria-pressed="true"] { background: var(--c-card); color: var(--c-fg); box-shadow: 0 1px 2px hsl(0 0% 0% / .08); }
+
+  .btn {
+    border: 1px solid var(--c-border); background: var(--c-card); color: var(--c-fg);
+    padding: 5px 11px; border-radius: var(--r); cursor: pointer; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; transition: background .12s;
+  }
+  .btn:hover { background: var(--c-accent); }
+  .btn.primary { background: var(--c-primary); color: var(--c-primary-fg); border-color: transparent; }
+  .btn.primary:hover { opacity: .9; }
+  .btn.icon { padding: 4px 7px; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+
+  /* ---------- 主体 ---------- */
+  .body { display: flex; flex: 1 1 auto; min-height: 0; }
+  .rail {
+    width: 236px; flex: 0 0 236px; border-right: 1px solid var(--c-border);
+    background: var(--c-sidebar); padding: 12px; overflow-y: auto;
+  }
+  .main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+  .card {
+    background: var(--c-card); border: 1px solid var(--c-border);
+    border-radius: var(--r); padding: 10px 12px; margin-bottom: 10px;
+  }
+  .card-label { font-size: 11px; color: var(--c-muted-fg); letter-spacing: .02em; margin-bottom: 8px; text-transform: uppercase; }
+
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .kpi { background: var(--c-card); border: 1px solid var(--c-border); border-radius: var(--r); padding: 8px 10px; }
+  .kpi-num { font-size: 19px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi-label { font-size: 11px; color: var(--c-muted-fg); margin-top: 1px; }
+
+  .srcrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed color-mix(in srgb, var(--c-border) 70%, transparent); cursor: pointer; border-radius: 5px; }
+  .srcrow:hover { background: color-mix(in srgb, var(--c-fg) 4%, transparent); }
+  .srcrow.active { background: color-mix(in srgb, var(--c-primary) 12%, transparent); }
+  .srcrow.active .srcname { font-weight: 600; }
+  .srcrow:last-child { border-bottom: 0; }
+  .srcdot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+  .srcname { font-size: 12px; flex: 1 1 auto; }
+  .srcstate { font-size: 11px; color: var(--c-muted-fg); font-variant-numeric: tabular-nums; }
+  .srcstate.bad { color: var(--c-destructive); }
+  .srcstate.warn { color: #d97706; }
+
+  .spark { width: 100%; height: 46px; display: block; }
+
+  .alertbar {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 9px 14px; border-bottom: 1px solid var(--c-border);
+    background: color-mix(in srgb, #f59e0b 9%, var(--c-bg));
+    font-size: 12px; flex: 0 0 auto;
+  }
+  .alertbar.hidden { display: none; }
+  .alertbar ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+  .alertbar li { display: flex; gap: 8px; align-items: baseline; }
+  .sev { font-size: 10px; padding: 1px 6px; border-radius: 999px; flex: 0 0 auto; }
+  .sev.info { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #1d4ed8; }
+  .sev.warning { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #b45309; }
+  .sev.critical { background: color-mix(in srgb, var(--c-destructive) 16%, transparent); color: var(--c-destructive); }
+  .alert-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- 列表 ---------- */
+  .tabs { display: flex; gap: 4px; padding: 10px 14px 0; flex-wrap: wrap; flex: 0 0 auto; }
+  .tab {
+    border: 1px solid transparent; background: transparent; padding: 4px 10px;
+    border-radius: 999px; cursor: pointer; font-size: 12px; color: var(--c-muted-fg);
+  }
+  .tab:hover { background: var(--c-muted); }
+  .tab[aria-pressed="true"] { background: var(--c-primary); color: var(--c-primary-fg); }
+
+  .list { flex: 1 1 auto; overflow-y: auto; padding: 10px 14px 24px; }
+
+  .item {
+    position: relative; display: flex; gap: 10px; padding: 10px 12px 10px 13px;
+    border: 1px solid var(--c-border); border-radius: var(--r);
+    background: var(--c-card); margin-bottom: 8px;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .item:hover { border-color: color-mix(in srgb, var(--c-fg) 22%, var(--c-border)); }
+  .item.dim { opacity: .55; }
+  .item::before {
+    content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 3px; background: var(--accent-cat, var(--c-border));
+  }
+  .item-main { flex: 1 1 auto; min-width: 0; }
+  .item-title {
+    font-size: 13px; font-weight: 550; line-height: 1.45; color: var(--c-fg);
+    text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .item-title:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .item-meta { display: flex; align-items: center; gap: 7px; margin-top: 5px; flex-wrap: wrap; font-size: 11px; color: var(--c-muted-fg); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 550; }
+  .badge.src { color: #fff; }
+  .badge.cat { background: color-mix(in srgb, var(--accent-cat, var(--c-muted-fg)) 15%, transparent); color: var(--accent-cat, var(--c-muted-fg)); }
+  .badge.cross { background: color-mix(in srgb, #8b5cf6 14%, transparent); color: #7c3aed; }
+  .badge.obtain { background: color-mix(in srgb, var(--ob, #6b7280) 14%, transparent); color: var(--ob, #6b7280); }
+  .badge.review { background: color-mix(in srgb, #10b981 12%, transparent); color: #059669; }
+  .badge.reject { background: color-mix(in srgb, #ef4444 12%, transparent); color: #dc2626; }
+  .item-reason { margin-top: 4px; font-size: 11px; color: var(--c-muted-fg); }
+  .dotsep { opacity: .45; }
+  .item-score {
+    flex: 0 0 auto; align-self: flex-start; text-align: center; min-width: 44px;
+    font-variant-numeric: tabular-nums; font-weight: 650; font-size: 15px;
+    color: color-mix(in srgb, var(--accent-cat, var(--c-fg)) 78%, var(--c-fg));
+  }
+  .item-score small { display: block; font-size: 9.5px; font-weight: 500; color: var(--c-muted-fg); letter-spacing: .04em; }
+  .item-actions { position: absolute; right: 8px; bottom: 7px; display: none; gap: 3px; }
+  .item:hover .item-actions { display: flex; }
+  .act {
+    border: 1px solid var(--c-border); background: var(--c-card); border-radius: 6px;
+    width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 12px; line-height: 1; color: var(--c-muted-fg);
+  }
+  .act:hover { background: var(--c-accent); color: var(--c-fg); }
+  .act.on { color: #d97706; border-color: color-mix(in srgb, #f59e0b 50%, var(--c-border)); }
+
+  .empty { text-align: center; padding: 56px 20px; color: var(--c-muted-fg); }
+  .empty h2 { font-size: 14px; color: var(--c-fg); margin: 0 0 6px; font-weight: 600; }
+  .empty p { margin: 0 auto 16px; max-width: 430px; font-size: 12.5px; line-height: 1.7; }
+  .empty ol { text-align: left; max-width: 430px; margin: 0 auto 18px; padding-left: 18px; font-size: 12.5px; line-height: 1.9; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(8px);
+    background: var(--c-primary); color: var(--c-primary-fg); padding: 7px 14px;
+    border-radius: var(--r); font-size: 12px; opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; z-index: 50; max-width: 80vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .footer { flex: 0 0 auto; padding: 6px 14px; border-top: 1px solid var(--c-border); font-size: 11px; color: var(--c-muted-fg); display: flex; gap: 10px; }
+
+  @media (max-width: 820px) {
+    .rail { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot" id="healthDot"></span><span>AI 情报空间</span></div>
+    <div class="seg" id="windowSeg">
+      <button data-hours="24">24 小时</button>
+      <button data-hours="72" aria-pressed="true">3 天</button>
+      <button data-hours="168">7 天</button>
+      <button data-hours="720">全部</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="seg" id="sortSeg">
+      <button data-sort="score" aria-pressed="true">按热度</button>
+      <button data-sort="recent">按时间</button>
+    </div>
+    <button class="btn icon" id="refreshBtn" title="重新读取">↻</button>
+    <button class="btn primary" id="collectBtn">采集一轮</button>
+  </div>
+
+  <div class="alertbar hidden" id="alertBar">
+    <ul id="alertList"></ul>
+    <button class="btn icon" id="ackAllBtn" title="全部确认">✓</button>
+  </div>
+
+  <div class="body">
+    <aside class="rail">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card">
+        <div class="card-label">近 7 天趋势</div>
+        <svg class="spark" id="spark" viewBox="0 0 200 46" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="card">
+        <div class="card-label">源状态</div>
+        <div id="sourceRows"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">分类分布</div>
+        <div id="catRows"></div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="tabs" id="catTabs"></div>
+      <div class="list" id="list"></div>
+      <div class="footer">
+        <span id="footStats">—</span>
+        <span class="spacer"></span>
+        <span id="footSync"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict'
+
+  const CAT_COLORS = {
+    freebie: '#f59e0b', model: '#8b5cf6', oss: '#10b981', tool: '#3b82f6',
+    paper: '#06b6d4', tutorial: '#ec4899', hotspot: '#ef4444', discussion: '#6b7280', other: '#9ca3af',
+  }
+  const SRC_COLORS = { x: '#1d9bf0', reddit: '#ff4500', linuxdo: '#f0a020', aipromonow: '#10b981' }
+  const SRC_LABELS = { x: 'X', reddit: 'Reddit', linuxdo: 'LINUX DO', aipromonow: 'AI 优惠雷达' }
+  const OBTAIN = {
+    free: ['直接可领', '#059669'], conditional: ['有条件', '#2563eb'], lottery: ['抽奖', '#d97706'],
+    trial: ['试用', '#7c3aed'], promo: ['推广', '#dc2626'], paid: ['需付费', '#6b7280'],
+  }
+
+  const state = {
+    hours: 72,
+    sort: 'score',
+    category: 'all',
+    source: 'all',
+    items: [],
+    stats: null,
+    alerts: [],
+    meta: null,
+    sources: [],
+    loading: false,
+  }
+
+  const $ = (id) => document.getElementById(id)
+
+  function esc(text) {
+    return String(text ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+  }
+
+  function toast(message) {
+    const el = $('toast')
+    el.textContent = message
+    el.classList.add('show')
+    clearTimeout(toast._t)
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200)
+  }
+
+  async function rpc(method, args = {}) {
+    const response = await fetch('/rpc', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ method, args }),
+    })
+    const payload = await response.json()
+    if (!payload || payload.ok !== true) throw new Error(payload?.error ?? 'RPC 失败')
+    return payload.result
+  }
+
+  /* -------- 主题桥 -------- */
+  const THEME_VARS = ['background', 'foreground', 'card', 'card-foreground', 'muted', 'muted-foreground', 'border', 'primary', 'primary-foreground', 'accent', 'sidebar-surface', 'destructive']
+
+  function applyTheme(tokens) {
+    if (!tokens || typeof tokens !== 'object') return
+    for (const key of THEME_VARS) {
+      const value = tokens[key] ?? tokens['--' + key]
+      if (typeof value === 'string' && value.trim()) {
+        document.documentElement.style.setProperty('--' + key, value.trim())
+      }
+    }
+  }
+
+  let bridgeReady = false
+  let commandSeq = 0
+  /** requestId -> settle(reply)，把 command:result 配回发起的调用。 */
+  const pendingCommands = new Map()
+
+  function nextRequestId() {
+    commandSeq += 1
+    return 'cmd-' + commandSeq + '-' + Math.random().toString(36).slice(2, 8)
+  }
+
+  /**
+   * 向宿主发一条 command:request，并按 requestId 等待 command:result。
+   * 永远 resolve（不 reject）：{ ok:true, result } / { ok:false, error, timedOut? }。
+   * 面板只发命令、不自已开窗也不判权限，判权在宿主主进程。
+   */
+  function requestHostCommand(command, payload, timeoutMs = 1500) {
+    if (!bridgeReady || window.parent === window) {
+      return Promise.resolve({ ok: false, error: 'bridge_unavailable' })
+    }
+    const requestId = nextRequestId()
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (!pendingCommands.has(requestId)) return
+        pendingCommands.delete(requestId)
+        resolve({ ok: false, error: 'timeout', timedOut: true })
+      }, timeoutMs)
+      pendingCommands.set(requestId, (reply) => {
+        clearTimeout(timer)
+        pendingCommands.delete(requestId)
+        resolve(reply)
+      })
+      try {
+        window.parent.postMessage({
+          source: 'proma-plugin',
+          type: 'command:request',
+          requestId,
+          command,
+          payload,
+        }, '*')
+      } catch {
+        clearTimeout(timer)
+        pendingCommands.delete(requestId)
+        resolve({ ok: false, error: 'post_failed' })
+      }
+    })
+  }
+
+  function initBridge() {
+    if (window.parent === window) return
+    window.addEventListener('message', (event) => {
+      if (event.source !== window.parent) return
+      const data = event.data
+      if (!data || data.source !== 'proma-plugin') return
+      if (data.type === 'theme:update') { applyTheme(data.tokens || data.theme || data.payload); return }
+      if (data.type === 'command:result') {
+        const settle = pendingCommands.get(data.requestId)
+        if (!settle) return // 没有配对请求的结果：静默忽略，避免误报
+        settle(data.ok ? { ok: true, result: data.result } : { ok: false, error: data.error || 'unknown' })
+      }
+    })
+    window.parent.postMessage({ source: 'proma-plugin', type: 'theme:subscribe' }, '*')
+    bridgeReady = true
+  }
+
+  /** 优先走宿主命令桥；不可用时退回复制到剪贴板。 */
+  async function sendToSession(text, label) {
+    if (bridgeReady && window.parent !== window) {
+      const reply = await requestHostCommand('host.quote.insert', { text, label })
+      if (reply.ok) { toast('已发送到会话'); return }
+      if (reply.error !== 'bridge_unavailable') {
+        toast('发送失败：' + (reply.error || '未知原因'))
+        return
+      }
+    }
+    try {
+      await rpc('system.clipboard.write', { text })
+      toast('已复制采集指令，粘到会话里发送即可')
+    } catch {
+      toast('当前环境无法发送，请手动复制')
+    }
+  }
+
+  /* -------- 在宿主右侧受管浏览器打开链接 -------- */
+  const OPEN_ERROR_HINTS = {
+    capability_missing: '当前 Proma 版本不支持面板直接开浏览器，请升级自用版；链接已复制',
+    unknown_command: '宿主版本较旧，链接已复制',
+    rate_limited: '操作太频繁，请稍后再试',
+    timeout: '宿主没有响应，链接已复制',
+    bridge_unavailable: '面板未连接宿主，链接已复制',
+  }
+
+  /** 沙箱里 navigator.clipboard 可能被拒，逐级退到面板服务端与 execCommand。 */
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text)
+        return true
+      }
+    } catch { /* 继续下一级 */ }
+    try {
+      await rpc('system.clipboard.write', { text })
+      return true
+    } catch { /* 继续下一级 */ }
+    try {
+      const area = document.createElement('textarea')
+      area.value = text
+      area.setAttribute('readonly', '')
+      area.style.position = 'fixed'
+      area.style.top = '-1000px'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      area.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(area)
+      return ok
+    } catch {
+      return false
+    }
+  }
+
+  /** 点标题：请宿主在右侧受管浏览器打开；宿主不支持时退回复制链接。 */
+  async function openViaHost(url) {
+    const reply = await requestHostCommand('host.browser.open', { url })
+    if (reply.ok) return reply
+    const copied = await copyText(url)
+    const hint = OPEN_ERROR_HINTS[reply.error]
+    if (hint) {
+      toast(copied ? hint : hint.replace('链接已复制', '请手动复制链接'))
+      return reply
+    }
+    toast('打开失败（' + reply.error + '），' + (copied ? '链接已复制' : '请手动复制链接'))
+    return reply
+  }
+
+  /* -------- 渲染 -------- */
+  function renderKpis() {
+    const s = state.stats
+    if (!s) { $('kpis').innerHTML = ''; return }
+    const cells = [
+      ['总量', s.total], ['未读', s.unread],
+      ['跨源聚类', s.crossSource], ['免费福利', (s.byCategory.find((c) => c.category === 'freebie') || {}).n || 0],
+    ]
+    $('kpis').innerHTML = cells.map(([label, value]) =>
+      '<div class="kpi"><div class="kpi-num">' + Number(value || 0) + '</div><div class="kpi-label">' + esc(label) + '</div></div>'
+    ).join('')
+  }
+
+  function renderSpark() {
+    const svg = $('spark')
+    const timeline = state.stats?.timeline || []
+    if (!timeline.length) { svg.innerHTML = ''; return }
+    const buckets = new Map()
+    for (const row of timeline) {
+      buckets.set(row.bucket, (buckets.get(row.bucket) || 0) + row.n)
+    }
+    const entries = [...buckets.entries()].sort((a, b) => a[0] - b[0]).slice(-40)
+    const max = Math.max(1, ...entries.map((e) => e[1]))
+    const width = 200
+    const barWidth = Math.max(1.6, width / entries.length - 1.2)
+    const parts = entries.map(([, value], index) => {
+      const x = (index * (width / entries.length)).toFixed(2)
+      const height = Math.max(1.5, (value / max) * 42)
+      const y = (44 - height).toFixed(2)
+      const active = index === entries.length - 1
+      return `<rect x="${x}" y="${y}" width="${barWidth.toFixed(2)}" height="${height.toFixed(2)}" rx="1.4" fill="${active ? 'var(--c-primary)' : 'color-mix(in srgb, var(--c-primary) 42%, transparent)'}"></rect>`
+    })
+    svg.innerHTML = parts.join('')
+  }
+
+  function renderSources() {
+    const rows = state.sources.length
+      ? state.sources
+      : Object.keys(SRC_LABELS).map((key) => ({ key, label: SRC_LABELS[key], color: SRC_COLORS[key], state: null }))
+    $('sourceRows').innerHTML = rows.map((row) => {
+      const st = row.state
+      let text = '未采集'
+      let cls = ''
+      if (st) {
+        const failures = Number(st.consecutive_failures || 0)
+        if (failures >= 3) { text = '连续失败 ' + failures; cls = 'bad' }
+        else if (failures > 0) { text = '重试中'; cls = 'warn' }
+        else if (st.last_ok_at) { text = ago(st.last_ok_at) + ' · ' + Number(st.total_items || 0) + ' 条'; }
+        else { text = '待成功'; cls = 'warn' }
+      }
+      const color = row.color || SRC_COLORS[row.key] || '#888'
+      const needsLogin = row.loginRequired
+      const action = (st && st.last_ok_at) ? '' : (needsLogin ? '<span class="srcstate warn" title="需要登录态">需登录</span>' : '')
+      const active = state.source === row.key
+      return '<div class="srcrow' + (active ? ' active' : '') + '" data-source="' + esc(row.key) + '" title="点击只看这个源，再点一次取消">' +
+        '<span class="srcdot" style="background:' + color + '"></span>' +
+        '<span class="srcname">' + esc(row.label || SRC_LABELS[row.key] || row.key) + '</span>' +
+        (action || '<span class="srcstate ' + cls + '">' + esc(text) + '</span>') +
+      '</div>'
+    }).join('')
+  }
+
+  function renderCats() {
+    const cats = state.meta?.categories || []
+    const counts = new Map((state.stats?.byCategory || []).map((c) => [c.category, c.n]))
+    const buttons = [{ key: 'all', label: '全部', n: state.stats?.total }]
+      .concat(cats.map((c) => ({ key: c.key, label: c.label, n: counts.get(c.key) })))
+      .filter((entry) => entry.key === 'all' || entry.n)
+    $('catTabs').innerHTML = buttons.map((entry) =>
+      '<button class="tab" data-cat="' + esc(entry.key) + '" aria-pressed="' + (state.category === entry.key) + '">' +
+      esc(entry.label) + (entry.n ? ' <span style="opacity:.6">' + entry.n + '</span>' : '') + '</button>'
+    ).join('')
+
+    const max = Math.max(1, ...(state.stats?.byCategory || []).map((c) => c.n))
+    $('catRows').innerHTML = (state.stats?.byCategory || []).slice(0, 7).map((c) => {
+      const label = (cats.find((x) => x.key === c.category) || {}).label || c.category
+      const pct = Math.round((c.n / max) * 100)
+      const color = CAT_COLORS[c.category] || '#9ca3af'
+      return '<div style="margin-bottom:6px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px"><span>' + esc(label) + '</span><span style="color:var(--c-muted-fg)">' + c.n + '</span></div>' +
+        '<div style="height:3px;border-radius:2px;background:var(--c-muted);margin-top:3px"><div style="height:100%;width:' + pct + '%;border-radius:2px;background:' + color + '"></div></div>' +
+      '</div>'
+    }).join('')
+  }
+
+  function ago(ts) {
+    if (!ts) return '—'
+    const diff = Date.now() - Number(ts)
+    if (diff < 60_000) return '刚刚'
+    if (diff < 3_600_000) return Math.floor(diff / 60_000) + ' 分钟前'
+    if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + ' 小时前'
+    return Math.floor(diff / 86_400_000) + ' 天前'
+  }
+
+  function renderList() {
+    const list = $('list')
+    if (state.loading && !state.items.length) {
+      list.innerHTML = '<div class="empty"><p>正在读取情报…</p></div>'
+      return
+    }
+    if (!state.items.length) {
+      list.innerHTML = emptyHtml()
+      return
+    }
+    list.innerHTML = state.items.map((item) => {
+      const cat = item.category || 'other'
+      const color = CAT_COLORS[cat] || '#9ca3af'
+      const catLabel = (state.meta?.categories || []).find((c) => c.key === cat)?.label || cat
+      const srcLabel = SRC_LABELS[item.source] || item.source
+      const srcColor = SRC_COLORS[item.source] || '#888'
+      const engagement = item.engagement || {}
+      const metrics = []
+      if (item.source === 'reddit') {
+        if (engagement.upvotes) metrics.push('▲ ' + compact(engagement.upvotes))
+        if (engagement.comments) metrics.push('💬 ' + compact(engagement.comments))
+      } else if (item.source === 'x') {
+        if (engagement.likes) metrics.push('♥ ' + compact(engagement.likes))
+        if (engagement.replies) metrics.push('💬 ' + compact(engagement.replies))
+        if (engagement.views) metrics.push('👁 ' + compact(engagement.views))
+      } else if (item.source === 'aipromonow') {
+        // 优惠站没有社区互动：显示点赞与「有效」投票，并给出剩余天数
+        if (engagement.likes) metrics.push('♥ ' + compact(engagement.likes))
+        if (engagement.validVotes) metrics.push('✓ ' + compact(engagement.validVotes))
+        if (item.expires_at) {
+          const days = Math.ceil((Number(item.expires_at) - Date.now()) / 86400000)
+          metrics.push(days > 0 ? '剩 ' + days + ' 天' : '已过期')
+        }
+      } else {
+        if (engagement.replies) metrics.push('💬 ' + compact(engagement.replies))
+        if (engagement.views) metrics.push('👁 ' + compact(engagement.views))
+      }
+      const cross = item.cluster && item.cluster.sources && item.cluster.sources.length > 1
+        ? '<span class="badge cross">跨 ' + item.cluster.sources.length + ' 源</span>' : ''
+      const saved = item.status === 'saved' ? ' on' : ''
+      const ob = item.category === 'freebie' && item.obtain && OBTAIN[item.obtain]
+      const obtainBadge = ob ? '<span class="badge obtain" style="--ob:' + ob[1] + '">' + esc(ob[0]) + '</span>' : ''
+      const rejected = item.ai_keep === 0
+      const reviewBadge = rejected ? '<span class="badge reject">二审判否</span>'
+        : item.ai_quality ? '<span class="badge review" title="二审质量">' + '★'.repeat(item.ai_quality) + '</span>' : ''
+      const notes = Array.isArray(item.score_notes) ? item.score_notes : []
+      const scoreTip = '热度 ' + Math.round(item.heat ?? item.score ?? 0) + (notes.length ? '；' + notes.join('；') : '')
+      return '<div class="item' + (item.status === 'ignored' || rejected ? ' dim' : '') + '" style="--accent-cat:' + color + '" data-id="' + esc(item.id) + '">' +
+        '<div class="item-main">' +
+          '<a class="item-title" href="' + esc(item.url) + '" rel="noreferrer" data-open="' + esc(item.url) + '" title="在右侧浏览器打开">' + esc(item.title) + '</a>' +
+          '<div class="item-meta">' +
+            '<span class="badge src" style="background:' + srcColor + '">' + esc(srcLabel) + '</span>' +
+            '<span class="badge cat">' + esc(catLabel) + '</span>' +
+            obtainBadge + reviewBadge +
+            cross +
+            '<span class="dotsep">·</span><span>' + ago(item.posted_at) + '</span>' +
+            (metrics.length ? '<span class="dotsep">·</span><span>' + metrics.join(' ') + '</span>' : '') +
+            (item.author ? '<span class="dotsep">·</span><span>' + esc(truncate(item.author, 18)) + '</span>' : '') +
+          '</div>' +
+          (item.ai_reason ? '<div class="item-reason">' + esc(truncate(item.ai_reason, 80)) + '</div>' : '') +
+        '</div>' +
+        '<div class="item-score" title="' + esc(scoreTip) + '">' + Math.round(item.score || 0) + '<small>分数</small></div>' +
+        '<div class="item-actions">' +
+          '<button class="act' + saved + '" data-act="saved" title="收藏">★</button>' +
+          '<button class="act" data-act="read" title="标记已读">✓</button>' +
+          '<button class="act" data-act="ignored" title="忽略">✕</button>' +
+        '</div>' +
+      '</div>'
+    }).join('')
+  }
+
+  function emptyHtml() {
+    return '<div class="empty">' +
+      '<h2>情报库还是空的</h2>' +
+      '<p>数据由 Agent 用内置浏览器采集（本机网络环境下，X / Reddit / LINUX DO 用服务器直连都会被拦截，浏览器才能过）。</p>' +
+      '<ol>' +
+        '<li>点下方按钮，把采集指令插入当前会话</li>' +
+        '<li>Agent 会依次抓 X 话题、Reddit 热帖、LINUX DO 榜单并写入这里</li>' +
+        '<li>之后每次采集都会自动去重、聚类、分类、评分</li>' +
+      '</ol>' +
+      '<button class="btn primary" id="emptyCollect">把采集指令发到会话</button>' +
+    '</div>'
+  }
+
+  function compact(value) {
+    const n = Number(value) || 0
+    if (n >= 1e8) return (n / 1e8).toFixed(1) + '亿'
+    if (n >= 1e4) return (n / 1e4).toFixed(1) + 'w'
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k'
+    return String(n)
+  }
+
+  function truncate(text, max) {
+    const value = String(text ?? '')
+    return value.length > max ? value.slice(0, max) + '…' : value
+  }
+
+  function renderAlerts() {
+    const bar = $('alertBar')
+    if (!state.alerts.length) { bar.classList.add('hidden'); return }
+    bar.classList.remove('hidden')
+    $('alertList').innerHTML = state.alerts.slice(0, 4).map((alert) =>
+      '<li><span class="sev ' + esc(alert.severity) + '">' + esc(severityLabel(alert.severity)) + '</span>' +
+      '<span class="alert-msg" title="' + esc(alert.message) + '">' + esc(alert.message) + '</span></li>'
+    ).join('')
+  }
+
+  function severityLabel(value) {
+    return value === 'critical' ? '故障' : value === 'warning' ? '注意' : '提示'
+  }
+
+  function renderFooter() {
+    const stats = state.stats
+    if (!stats) { $('footStats').textContent = '—'; return }
+    const parts = []
+    for (const row of stats.bySource || []) {
+      parts.push((SRC_LABELS[row.source] || row.source) + ' ' + row.n)
+    }
+    $('footStats').textContent = parts.join(' · ') || '暂无数据'
+    const lastRun = (stats.runs || [])[0]
+    $('footSync').textContent = lastRun
+      ? '最近一轮：' + (SRC_LABELS[lastRun.source] || lastRun.source) + ' ' + ago(lastRun.started_at) + '（新增 ' + lastRun.inserted + '）'
+      : '尚未采集'
+  }
+
+  function renderHealth() {
+    const bad = state.sources.some((s) => Number(s.state?.consecutive_failures || 0) >= 3)
+    const warn = state.alerts.some((a) => a.severity === 'warning' || a.severity === 'critical')
+    const dot = $('healthDot')
+    dot.className = 'brand-dot' + (bad ? ' bad' : warn ? ' warn' : '')
+  }
+
+  function renderAll() {
+    renderKpis(); renderSpark(); renderSources(); renderCats(); renderList(); renderAlerts(); renderFooter(); renderHealth()
+  }
+
+  /* -------- 数据加载 -------- */
+  async function loadAll() {
+    state.loading = true
+    renderList()
+    try {
+      const [meta, stats, items, alerts, sources] = await Promise.all([
+        rpc('intel.meta').catch(() => null),
+        rpc('intel.stats', { sinceHours: state.hours }),
+        rpc('intel.query', { sinceHours: state.hours, category: state.category, source: state.source, sort: state.sort, limit: 120, status: 'all' }),
+        rpc('intel.alerts', { limit: 20 }),
+        rpc('intel.sources'),
+      ])
+      if (meta) state.meta = meta
+      state.stats = stats
+      state.items = items.items || []
+      state.alerts = alerts.alerts || []
+      state.sources = sources.checklist || []
+    } catch (error) {
+      toast('读取失败：' + error.message)
+    } finally {
+      state.loading = false
+      renderAll()
+    }
+  }
+
+  async function mark(id, status) {
+    try {
+      await rpc('intel.mark', { id, status })
+      const item = state.items.find((x) => x.id === id)
+      if (item) item.status = status
+      renderList()
+    } catch (error) {
+      toast('操作失败：' + error.message)
+    }
+  }
+
+  const COLLECT_PROMPT = [
+    '用 AI 情报空间插件采集一轮情报。',
+    '依次执行（前三个源用内置浏览器，不要用 curl，本机网络下 curl 会被 403）：',
+    '1) LINUX DO：打开 https://linux.do/latest.json?page=1 和 https://linux.do/top.json?period=daily，各取前 30 条，把 topic 数组映射为条目。',
+    '2) Reddit：对 r/LocalLLaMA、r/OpenAI、r/ClaudeAI、r/ChatGPT、r/singularity 打开 https://www.reddit.com/r/<sub>/hot.json?limit=25；若被拦截，先确认内置浏览器已登录 Reddit。',
+    '3) X：打开 https://x.com/search?q=AI%20tool&f=live 等关键词页，读取可见推文。',
+    '4) AI 优惠雷达：调用 mcp__plugin_ai_intel_intel__intel_collect_aipromonow { kinds: ["deals", "checkins"], pages: 3 }。这个源由服务端直连，不要用浏览器，也不要再对它调 intel_ingest。',
+    '5) 汇总后调用 mcp__plugin_ai_intel_intel__intel_ingest 分别写入三个浏览器源；某源被限流填 fetch_status=rate_limited，被拦截或未登录填 failed。',
+    '6) 调用 intel_review_queue 取待审条目，按返回的 rubric 逐条判断后用 intel_review 回填。',
+    '7) 最后调用 intel_digest 汇报本轮结果。',
+  ].join('\n')
+
+  /* -------- 事件 -------- */
+  $('windowSeg').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-hours]')
+    if (!button) return
+    state.hours = Number(button.dataset.hours)
+    for (const node of $('windowSeg').querySelectorAll('button')) node.setAttribute('aria-pressed', String(node === button))
+    loadAll()
+  })
+
+  $('sortSeg').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-sort]')
+    if (!button) return
+    state.sort = button.dataset.sort
+    for (const node of $('sortSeg').querySelectorAll('button')) node.setAttribute('aria-pressed', String(node === button))
+    loadAll()
+  })
+
+  $('catTabs').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-cat]')
+    if (!button) return
+    state.category = button.dataset.cat
+    loadAll()
+  })
+
+  $('refreshBtn').addEventListener('click', () => loadAll())
+
+  $('collectBtn').addEventListener('click', () => sendToSession(COLLECT_PROMPT, 'AI 情报采集指令'))
+
+  // 点左侧源状态行 = 只看这个源（再点一次取消）
+  $('sourceRows').addEventListener('click', (event) => {
+    const row = event.target.closest('.srcrow')
+    if (!row || !row.dataset.source) return
+    const key = row.dataset.source
+    state.source = state.source === key ? 'all' : key
+    renderSources()
+    loadAll()
+  })
+
+  $('list').addEventListener('click', (event) => {
+    const emptyButton = event.target.closest('#emptyCollect')
+    if (emptyButton) { sendToSession(COLLECT_PROMPT, 'AI 情报采集指令'); return }
+
+    const actionButton = event.target.closest('button[data-act]')
+    if (actionButton) {
+      const item = actionButton.closest('.item')
+      if (item) mark(item.dataset.id, actionButton.dataset.act)
+      return
+    }
+
+    const openLink = event.target.closest('a[data-open]')
+    if (openLink) {
+      event.preventDefault()
+      openViaHost(openLink.dataset.open || openLink.href)
+    }
+  })
+
+  $('ackAllBtn').addEventListener('click', async () => {
+    for (const alert of state.alerts) {
+      try { await rpc('intel.ack', { id: alert.id }) } catch { /* ignore */ }
+    }
+    state.alerts = []
+    renderAlerts(); renderHealth()
+    toast('告警已全部确认')
+  })
+
+  // 主题桥：宿主可能稍后才推，先订阅
+  initBridge()
+
+  // 兜底：宿主不支持桥时从服务端取一次配色
+  rpc('system.theme').then((theme) => {
+    if (theme && theme.vars) applyTheme(theme.vars)
+    else if (theme && theme.tokens) applyTheme(theme.tokens)
+  }).catch(() => {})
+
+  loadAll()
+  setInterval(() => { if (document.visibilityState === 'visible') loadAll() }, 60_000)
+})()
+</script>
+</body>
+</html>

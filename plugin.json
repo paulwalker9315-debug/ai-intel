@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "AI 情报空间",
+  "version": "0.3.0",
+  "description": "全网 AI 情报空间：追踪 X / Reddit / LINUX DO / AI 优惠雷达的 AI 工具、免费福利与技术热点，自动去重、聚类、分类、评分，面板看板 + 异常告警，Agent 侧提供采集与查询工具。",
+  "author": { "name": "Proma" },
+  "license": "MIT",
+  "keywords": ["ai", "intel", "radar", "reddit", "linuxdo", "twitter", "promo", "coupon", "panel"],
+  "extensions": {
+    "dev.proma.plugin": {
+      "id": "ai-intel",
+      "icon": "globe",
+      "trust": "restricted",
+      "engines": { "proma": ">=0.1.96" },
+      "capabilities": ["host.quote", "host.browser"],
+      "panels": [
+        {
+          "key": "main",
+          "title": "AI 情报空间",
+          "entry": "./panel/index.html",
+          "sizing": { "defaultPx": 1080, "minPx": 640 }
+        }
+      ]
+    }
+  }
+}
